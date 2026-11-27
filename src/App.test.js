@@ -508,7 +508,7 @@ it('14. boolean validation correctly rejects invalid values including string "fa
   });
 
   // Navigate to login / candidate card to inspect display
-  const loginTab = container.querySelector('.candidate-status-chip') || container.querySelector('.nav-tab');
+  const loginTab = container.querySelector('.candidate-info');
   act(() => {
     loginTab.click();
   });
@@ -577,4 +577,26 @@ it('16. navigation, problem switching, and submissions remain intact', () => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
   expect(select.value).toBe('python');
+});
+
+it('requests fullscreen on start and ends the assessment at its deadline', () => {
+  jest.useFakeTimers();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+  document.documentElement.requestFullscreen = jest.fn().mockResolvedValue(undefined);
+  try {
+    act(() => { ReactDOM.render(<App />, container); });
+    startAssessmentFromUI(container);
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="timer"]').textContent).toContain('60:00');
+    clock.mockReturnValue(66000);
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(container.querySelector('[role="timer"]').textContent).toContain('58:55');
+    clock.mockReturnValue(3601000);
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(container.querySelector('.assessment-session-banner.ended')).toBeTruthy();
+    expect(container.querySelector('[role="timer"]')).toBeNull();
+  } finally {
+    delete document.documentElement.requestFullscreen;
+    jest.useRealTimers();
+  }
 });

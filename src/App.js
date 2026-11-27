@@ -29,8 +29,14 @@ function twoSum(nums, target) {
   const [assessmentSession, setAssessmentSession] = useState(null);
 
   const startAssessment = (contestId = 'sample-contest-1') => {
+    enterFullscreen();
+    if (assessmentSession?.status === 'active') {
+      setCurrentView('editor');
+      return;
+    }
     setAssessmentSession({
       id: Date.now().toString(),
+      endsAt: Date.now() + 3600 * 1000,
       contestId,
       status: 'active'
     });
@@ -47,6 +53,7 @@ function twoSum(nums, target) {
 
   const startPractice = (problemIndex = 0) => {
     // Practice mode operates without an active assessment session and without integrity restrictions
+    setFullscreenNotice('');
     setAssessmentSession(null);
     setCurrentProblem(problemIndex);
     setCurrentView('editor');
@@ -104,7 +111,7 @@ function twoSum(nums, target) {
     }
   };
 
-  const problems = [
+  const problems = React.useMemo(() => [
     {
       title: 'Two Sum',
       description: 'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target. You may assume that each input would have exactly one solution, and you may not use the same element twice.',
@@ -208,7 +215,7 @@ public:
         return s;
       }
     }
-  ];
+  ], []);
   const problem = problems[currentProblem];
 
   const isAssessmentActive = Boolean(
@@ -257,14 +264,21 @@ public:
   }, [isAssessmentActive]);
 
   useEffect(() => {
-    // Run timer only during an active assessment
-    if (assessmentSession?.status === 'active' && timeLeft > 0) {
-      const timer = setInterval(() => {
-        setTimeLeft(prev => prev - 1);
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [assessmentSession, timeLeft]);
+    if (assessmentSession?.status !== 'active') return;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((assessmentSession.endsAt - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) {
+        setAssessmentSession(prev => prev === assessmentSession ? { ...prev, status: 'ended' } : prev);
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [assessmentSession]);
 
   useEffect(() => {
     if (currentView === 'editor' && problem && problem.templates && problem.templates[language]) {
@@ -272,17 +286,30 @@ public:
     }
   }, [language, currentProblem, currentView, problem]);
 
-  const enterFullscreen = () => {
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen();
-      setIsFullscreen(true);
+  const [fullscreenNotice, setFullscreenNotice] = useState('');
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      setFullscreenNotice('');
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  const enterFullscreen = async () => {
+    if (document.fullscreenElement) return;
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch {
+      setFullscreenNotice('Fullscreen is unavailable. Check your browser permissions and try again.');
     }
   };
 
-  const exitFullscreen = () => {
-    if (document.exitFullscreen) {
-      document.exitFullscreen();
-      setIsFullscreen(false);
+  const exitFullscreen = async () => {
+    try {
+      await document.exitFullscreen();
+    } catch {
+      setFullscreenNotice('Use your browser controls to exit fullscreen.');
     }
   };
 
@@ -506,14 +533,9 @@ public:
       />
 
       <main>
+        {fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
         {currentView === 'home' && (
           <LandingPage
-            setCurrentView={setCurrentView}
-            currentUser={currentUser}
-            onProfileConfigured={handleProfileConfigured}
-            onLogout={handleLogout}
-            violations={violations}
-            problemsCount={problems.length}
             assessmentSession={assessmentSession}
             onStartAssessment={startAssessment}
             onStartPractice={startPractice}

@@ -95,10 +95,10 @@ function Navbar({
             <span className="candidate-avatar" aria-hidden="true">
               {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'C'}
             </span>
-            <div className="candidate-info">
+            <button type="button" className="candidate-info" onClick={() => setCurrentView('login')} aria-label="View candidate profile">
               <span className="candidate-name">{currentUser.name}</span>
               <span className="candidate-id">{currentUser.role ? `${currentUser.role} (Demo)` : 'Demo Profile'}</span>
-            </div>
+            </button>
             <button
               type="button"
               className="btn-signout"
@@ -117,8 +117,8 @@ function Navbar({
       </nav>
 
       <div className="header-actions">
-        {currentView === 'editor' && (
-          <div className="timer-badge" role="timer" aria-live="polite">
+        {assessmentSession?.status === 'active' && (
+          <div className="timer-badge" role="timer" aria-label="Time remaining">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
